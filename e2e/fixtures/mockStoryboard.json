@@ -1,0 +1,64 @@
+{
+  "title": "How The Suez Canal Moves The World",
+  "thumbnail": {
+    "topLine": "ONE CANAL",
+    "accentLine": "12%",
+    "bottomLine": "OF TRADE",
+    "badge": "GEOPOLITICS",
+    "variant": "split-evidence"
+  },
+  "beats": [
+    {
+      "id": "hook",
+      "chapter": "The Shortcut",
+      "script": "One narrow ditch in Egypt quietly decides what your groceries cost.",
+      "pauseAfterMs": 500,
+      "primitive": "KineticStamp",
+      "props": { "eyebrow": "SUEZ CANAL", "bigText": "193 KM", "subText": "A shortcut between two oceans" },
+      "transition": "cut",
+      "camera": [{ "atMs": 0, "x": 0, "y": 0, "zoom": 1 }, { "atWord": "quietly", "x": 12, "y": -8, "zoom": 1.08 }],
+      "actions": [{ "atWord": "groceries", "label": "Cost", "type": "callout", "calloutText": "YOUR BILL", "sfx": "tick" }]
+    },
+    {
+      "id": "route",
+      "chapter": "The Route",
+      "script": "Ships leaving Singapore reach London through Suez instead of circling Africa.",
+      "primitive": "VectorMap",
+      "props": {
+        "title": "ASIA TO EUROPE",
+        "points": [
+          { "name": "Singapore", "lat": 1.35, "lon": 103.82 },
+          { "name": "Suez", "lat": 29.97, "lon": 32.55 },
+          { "name": "London", "lat": 51.5, "lon": -0.12 }
+        ]
+      },
+      "transition": "zoom-through",
+      "camera": [{ "atWord": "through", "x": -12, "y": 6, "zoom": 1.08 }],
+      "actions": [{ "atWord": "circling", "type": "callout", "calloutText": "DETOUR", "sfx": "whoosh" }]
+    },
+    {
+      "id": "data",
+      "chapter": "The Numbers",
+      "script": "The southern detour adds almost ten days to every single voyage.",
+      "primitive": "LiveChart",
+      "props": {
+        "title": "DAYS AT SEA",
+        "data": [{ "label": "Suez", "value": 26 }, { "label": "Africa", "value": 36 }]
+      },
+      "transition": "wipe-push",
+      "camera": [{ "atWord": "detour", "x": 10, "y": -6, "zoom": 1.06 }],
+      "actions": [{ "atWord": "voyage", "type": "callout", "calloutText": "+10 DAYS", "sfx": "marker" }]
+    },
+    {
+      "id": "outro",
+      "chapter": "The Takeaway",
+      "script": "Global trade is only as strong as its narrowest point.",
+      "primitive": "DistilledDrop",
+      "props": { "summary": "Trade depends on its narrowest point.", "ctaLabel": "SUBSCRIBE" },
+      "transition": "slide-up",
+      "camera": [{ "atWord": "strong", "x": 0, "y": -8, "zoom": 1.05 }],
+      "actions": [{ "atWord": "narrowest", "type": "callout", "calloutText": "CHOKEPOINT", "sfx": "chime" }]
+    }
+  ],
+  "shorts": [{ "id": "s1", "title": "Why One Canal Matters", "beatIds": ["hook", "route"] }]
+}
