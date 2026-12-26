@@ -1,0 +1,35 @@
+name: New scene type
+description: Propose a new animated visual
+labels: [enhancement]
+body:
+  - type: textarea
+    id: explains
+    attributes:
+      label: What does it explain that the current scenes can't?
+      placeholder: Shows how a rocket changes orbit, which ParticleSim can't draw.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example line of narration, and what appears on screen
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: What data does it need?
+      description: List the fields, and say what it should show when some are missing.
+    validations:
+      required: true
+  - type: textarea
+    id: sketch
+    attributes:
+      label: Sketch or reference
+      description: A drawing is fine. Don't ask us to copy someone else's artwork.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - label: I can open a pull request once we agree on the approach

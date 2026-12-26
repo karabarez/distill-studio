@@ -135,7 +135,7 @@ Bug reports, new scene types, and new languages are all welcome. Good places to 
 - **Fix a polish item:** see "v0.2 Polish" in [ROADMAP.md](./ROADMAP.md).
 - **Share a video you made:** open an issue with the link.
 
-Before you open a pull request, run `npm run typecheck`, `npm test`, and `npm run test:e2e`.
+Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you open a pull request. Found a security problem? [Report it privately](./SECURITY.md).
 
 ## Roadmap & License
 
