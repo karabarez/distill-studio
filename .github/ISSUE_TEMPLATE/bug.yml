@@ -1,0 +1,43 @@
+name: Bug report
+description: Something is broken or looks wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include what you expected instead. Screenshots and clips help a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the History starter
+        2. Click Generate All Voices
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where are you using it?
+      options:
+        - On my computer (npm run dev or npm start)
+        - Docker
+        - A hosted copy, such as Vercel
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and browser
+      placeholder: macOS 15, Chrome 140
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Project file or error text
+      description: Attach the project JSON from the Export Center if you can share it. Remove any API keys first.
