@@ -1,40 +1,45 @@
 # DistillStudio
 
-**100% MIT Open-Source Visual Studio for High-Retention Faceless YouTube Explainers & Shorts.**
+**Turn a topic into a narrated, animated explainer video. Open source, no API key needed.**
 
-An open-source alternative to paid motion-graphics SaaS tools (*MotionVid.ai*, *Hera.video*, *Vox.style*) — built on a **pure MIT deterministic React/SVG motion-canvas engine** with zero commercial rendering license restrictions, zero watermarks, and dual **Free Vercel + Local Offline** support.
+<a href="docs/media/demo.mp4"><img src="docs/media/demo.webp" width="800" alt="Typing a topic into DistillStudio, pasting an AI reply, and watching the finished narrated video about phantom traffic jams"></a>
 
----
+*Click for the version with sound. The storyboard is a real AI reply pasted into the studio, the voice is a free built-in one, and the result is a real MP4 export. The studio part is sped up, and this silent preview is shortened.*
 
-## Why DistillStudio?
+DistillStudio draws its scenes in code instead of stitching stock clips together: animated maps, charts, article highlights, and simulations, timed to each spoken word. You edit everything in a visual studio in your browser, then export `16:9` videos or `9:16` Shorts. The corner logo is yours to change, and nothing else is stamped on your video.
 
-Most open-source script-to-video repos are either **stock-clip stitchers** or **CLI-only coding-agent skills**. DistillStudio gives creators a fast, visual browser studio engineered around the pacing and visual-evidence grammar of top-viewed explainers (*Vox, Johnny Harris, PolyMatter, Fireship, Primer, Kurzgesagt*):
-
-- **5 Proven YouTube Category Blueprints:**
-  1. **Finance, Business & Case Studies** *(PolyMatter / ColdFusion)*
-  2. **AI, Tech & Coding Breakdowns** *(Fireship / ByteByteGo)*
-  3. **Science, Health & "What If"** *(Kurzgesagt / Primer)*
-  4. **History, Geopolitics & Documentary** *(Johnny Harris / LEMMiNO)*
-  5. **Psychology, Culture & Mental Models** *(Vox / Primer)*
-- **Infinite 2D Spatial Camera + 10 Responsive Primitives (`16:9` & `9:16`):** `ArticleHighlight`, `VectorMap`, `LiveChart`, `ParticleSim`, `NodeFlow`, `UIMockup`, `MathMorph`, `KineticStamp`, `ParallaxCutout`, `DistilledDrop`, plus `CustomSVG`.
-- **Live Retention Pacing Heatmap + 1-Click Auto-Fix:** Audits your timeline for slow hooks and >4s static stretches before you ever export.
-- **Paste Real Evidence → Instant Visual:** Paste a news quote/URL → `ArticleHighlight`, CSV rows → `LiveChart`, or city list (`New York → Suez → Tokyo`) → `VectorMap`.
-- **Built-In Thumbnail A/B Lab + YouTube Mobile Feed Simulator + Shorts Safe-Zone HUD.**
-- **1-Click `9:16` Shorts Slicer:** Reuse long-form beats and voice takes to export native vertical Shorts.
-- **100% MIT Procedural Foley & Pluggable TTS:** Pure-TypeScript Web Audio / WAV SFX (`click`, `marker`, `chime`, `crack`, `sub-drop`, `choir-swell`) + Free `Edge-TTS`, **100% offline `Kokoro-82M`**, BYO `ElevenLabs`, and BYO `OpenAI`.
+![The studio: beats and scene types on the left, live preview and pacing heatmap on the right](docs/media/studio.jpg)
 
 ---
 
-## Quick Start (Local Mode — \$0 Forever)
+## What it does
+
+- **Three ways to generate:** use ChatGPT, Claude, or Gemini by copy and paste (no key), one-click Instant AI (needs a server key), or your own key or local Ollama model.
+- **10 animated scene types, plus custom SVG:** `ArticleHighlight`, `VectorMap`, `LiveChart`, `ParticleSim`, `NodeFlow`, `UIMockup`, `MathMorph`, `KineticStamp`, `ParallaxCutout`, and `DistilledDrop`, in both `16:9` and `9:16`.
+- **Five starting points:** finance and business, AI and tech, science and health, history and geopolitics, and psychology and culture. Each has its own look, pacing, and working demo.
+- **Paste evidence, get a visual:** a quote becomes an article highlight, CSV rows become a chart, and a city list (`New York → Suez → Tokyo`) becomes a map.
+- **Pacing heatmap with one-click Auto-Fix:** finds slow hooks and long static stretches before you export.
+- **Narration and sound:** free Edge-TTS voices, offline Kokoro-82M, or your own ElevenLabs or OpenAI key. You can clone your own voice. Sound effects are generated in code.
+- **Four languages:** English, Hinglish, Hindi, and Spanish.
+- **Publishing tools:** thumbnail lab with a YouTube feed preview, Shorts slicer with a safe-zone overlay, chapters, and SRT captions.
+
+### Good to know
+- **MP4 export runs on your computer**, not on a hosted copy. In-browser export is on the [roadmap](./ROADMAP.md).
+- **Free Edge-TTS voices come from Microsoft's online service**, through an unofficial client. They can be slow, limited, or change without notice. Use Kokoro-82M if you need to be independent of that.
+- **Check the facts.** AI-written scripts can be wrong, so read yours before you publish.
+
+---
+
+## Quick Start
 
 ```bash
-git clone https://github.com/<your-handle>/distill-studio.git
+git clone https://github.com/rehansheikh/distill-studio.git
 cd distill-studio
 npm install
 npm run dev
 ```
 
-Open **http://localhost:3000** — all 5 starter category demos work immediately in your browser!
+Open **http://localhost:3000**. All five starter demos work straight away. To export MP4s, also run `npx playwright install chromium` once.
 
 ### Generate your first video
 Click **Generate** in the top bar, type an idea or paste a rough script, and pick a length. There are three ways to generate:
@@ -104,13 +109,23 @@ LIVE_E2E=1 BASE_URL=https://your-app.vercel.app npm run test:e2e -- live-smoke  
 
 ## Deploy Free to Vercel
 
-DistillStudio deploys cleanly to Vercel's free tier (`NEXT_PUBLIC_RUNTIME_MODE=vercel`) with live 60fps browser preview, Web Audio SFX, Thumbnail Lab PNG export, YouTube Chapters/SRT export, free Edge-TTS narration (no key), AI storyboarding (Instant AI, ChatGPT/Claude copy-paste, or BYO key), and BYO-key ElevenLabs/OpenAI TTS.
+DistillStudio deploys cleanly to Vercel's free tier (`NEXT_PUBLIC_RUNTIME_MODE=vercel`) with live browser preview, Web Audio SFX, Thumbnail Lab PNG export, YouTube Chapters/SRT export, free Edge-TTS narration (no key), AI storyboarding (Instant AI, ChatGPT/Claude copy-paste, or BYO key), and BYO-key ElevenLabs/OpenAI TTS.
 
 For Instant AI, add `GROQ_API_KEY` or `OPENROUTER_API_KEY` to the project's environment variables, plus `FREE_AI_MAX_PER_DAY` if you want a different limit, then redeploy.
 
 Microsoft may rate-limit Edge-TTS on shared serverless IPs. If that happens, use an ElevenLabs/OpenAI key or run locally. Kokoro-82M is local-only.
 
 ---
+
+## Contributing
+
+Bug reports, new scene types, and new languages are all welcome. Good places to start:
+
+- **Add a language:** one entry in `src/engine/languages.ts`, plus its ID in `src/engine/types.ts`.
+- **Fix a polish item:** see "v0.2 Polish" in [ROADMAP.md](./ROADMAP.md).
+- **Share a video you made:** open an issue with the link.
+
+Before you open a pull request, run `npm run typecheck`, `npm test`, and `npm run test:e2e`.
 
 ## Roadmap & License
 
