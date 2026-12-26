@@ -681,7 +681,7 @@ const ParticleSimPrimitive: React.FC<PrimitiveRenderContext> = ({
             fontSize="16"
             fontFamily="monospace"
           >
-            {postTriggerSec > 0 ? 'WAVE MOVES BACKWARDS ↺' : '60 MPH STEADY'}
+            {postTriggerSec > 0 ? 'WAVE MOVES BACKWARDS ↺' : 'STEADY SPEED'}
           </text>
         </svg>
       ) : (

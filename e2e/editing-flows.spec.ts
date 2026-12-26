@@ -1,4 +1,12 @@
-import { expect, mockStoryboardApi, openStudio, retentionScore, stageSize, test } from './fixtures/helpers';
+import {
+  expect,
+  mockStoryboardApi,
+  mockTtsApi,
+  openStudio,
+  retentionScore,
+  stageSize,
+  test,
+} from './fixtures/helpers';
 
 const SCRIPT =
   'Cargo ships cross enormous oceans every week, yet almost nobody notices them until something breaks. A single blocked canal can empty shelves across three continents, because factories keep very little spare inventory anymore.';
@@ -107,4 +115,38 @@ test('keeps new visual data after the JSON box loses focus', async ({ page }) =>
   await page.getByTestId('beat-pill').nth(1).click();
   await page.getByTestId('beat-pill').nth(0).click();
   await expect(visualData).toHaveValue(/"Second"/);
+});
+
+test('keeps edits, but not audio, after a refresh', async ({ page }) => {
+  const saved = () => page.evaluate(() => localStorage.getItem('distill-studio:autosave:v1'));
+  await mockTtsApi(page);
+  expect(await saved()).toBeNull();
+  await page.reload();
+  await expect(page.getByTestId('status-message')).toHaveCount(0);
+
+  await page.getByTestId('project-title').fill('Survives a refresh');
+  await page.getByTestId('beat-chapter').fill('Kept');
+  await page.getByRole('button', { name: '9:16 Short' }).click();
+  await expect.poll(saved).toContain('Survives a refresh');
+  await page.reload();
+  await expect(page.getByTestId('project-title')).toHaveValue('Survives a refresh');
+  await expect(page.getByTestId('beat-pill').first()).toHaveText('1. Kept');
+  await expect.poll(() => stageSize(page)).toEqual([1080, 1920]);
+  await expect(page.getByTestId('status-message')).toHaveCount(0);
+
+  await page.getByTestId('voice-beat').click();
+  await expect(page.getByTestId('voice-beat')).toHaveText('Re-Gen Voice');
+  await page.reload(); // At once: leaving the page saves without waiting
+  await expect(page.getByTestId('status-message')).toContainText('click Generate All Voices to reload audio');
+  await expect(page.getByTestId('voice-beat')).toHaveText('Generate Voice');
+  expect(await saved()).not.toContain('data:audio');
+});
+
+test('starts normally when the saved session is damaged', async ({ page }) => {
+  const title = await page.getByTestId('project-title').inputValue();
+  await page.evaluate(() =>
+    localStorage.setItem('distill-studio:autosave:v1', '{"project":{"beats":[{}]}}')
+  );
+  await page.reload();
+  await expect(page.getByTestId('project-title')).toHaveValue(title);
 });

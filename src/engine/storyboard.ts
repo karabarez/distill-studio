@@ -63,20 +63,20 @@ export function parseLength(value: unknown): StoryboardLength {
     : DEFAULT_LENGTH;
 }
 
-const SFX = [
+export const SFX = [
   'none', 'click', 'clack', 'tick', 'chime', 'crack', 'glitch', 'marker', 'whoosh', 'sub-drop',
   'choir-swell',
 ] satisfies SfxType[];
 const TRANSITIONS = [...AUTO_TRANSITION_CYCLE, 'cut'] as Exclude<TransitionType, 'auto'>[];
-const ACTION_TYPES = [
+export const ACTION_TYPES = [
   'highlight', 'camera-push', 'trigger-sim', 'stamp', 'callout',
 ] satisfies WordAction['type'][];
-const THUMBNAIL_VARIANTS = [
+export const THUMBNAIL_VARIANTS = [
   'bold-left', 'split-evidence', 'center-stamp',
 ] satisfies ThumbnailConfig['variant'][];
 
 
-const oneOf = <T extends string, F>(options: readonly T[], value: unknown, fallback: F): T | F =>
+export const oneOf = <T extends string, F>(options: readonly T[], value: unknown, fallback: F): T | F =>
   options.find((option) => option === value) ?? fallback;
 
 export interface DirectorPromptOptions {

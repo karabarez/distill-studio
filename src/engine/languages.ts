@@ -33,10 +33,10 @@ export const LANGUAGES: Record<LanguageId, LanguageConfig> = {
     id: 'en',
     label: 'English',
     nativeLabel: 'English',
-    defaultVoice: 'en-US-AndrewNeural',
+    defaultVoice: 'en-US-AvaNeural',
     voices: [
-      { id: 'en-US-AndrewNeural', label: 'Andrew — US, warm male' },
       { id: 'en-US-AvaNeural', label: 'Ava — US, expressive female' },
+      { id: 'en-US-AndrewNeural', label: 'Andrew — US, warm male' },
       { id: 'en-US-BrianNeural', label: 'Brian — US, casual male' },
       { id: 'en-GB-RyanNeural', label: 'Ryan — UK, male' },
       { id: 'en-GB-SoniaNeural', label: 'Sonia — UK, female' },

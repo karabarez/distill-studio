@@ -121,3 +121,62 @@ test('draws an imported SVG without running code hidden in it', async ({ page })
   expect(await drawing.locator('img, script, foreignObject, [onload], [onerror]').count()).toBe(0);
   expect(await page.evaluate(() => '__hacked' in window)).toBe(false);
 });
+
+test('explains a bad import and keeps the open project', async ({ page }) => {
+  await page.getByTestId('tab-ai-export').click();
+  const error = page.getByTestId('import-error');
+  const importText = (text: string) =>
+    page.getByTestId('import-json').setInputFiles({
+      name: 'project.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(text),
+    });
+  for (const [text, message] of [
+    ['{ "title": "cut o', /not valid JSON/],
+    ['{"name":"some-app"}', /not a DistillStudio project/],
+    ['{"beats":[]}', /no beats/],
+    ['{"beats":[{"id":"x"}]}', /Beat 1 is damaged/],
+  ] as const) {
+    await importText(text);
+    await expect(error).toContainText(message);
+    await expect(page.getByTestId('project-title')).toHaveValue(starter.title);
+  }
+  await page.waitForTimeout(5500); // Longer than a status message stays
+  await expect(error).toBeVisible();
+
+  await importText('{"title":"Bare","beats":[{"script":"Hi","primitive":"LiveChart","props":{"points":[null]}}]}');
+  await expect(error).toHaveCount(0);
+  await expect(page.getByTestId('project-title')).toHaveValue('Bare');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByTestId('project-title')).toHaveValue(starter.title);
+});
+
+test('keeps the MP4 result until it is dismissed', async ({ page, context, problems }) => {
+  test.skip(Boolean(process.env.HOSTED_E2E), 'Hosted builds have no MP4 export');
+  problems.allow(/status of 500/);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const outputPath = '/videos/out/demo-16x9.mp4';
+  let failing = false;
+  await page.route('**/api/render', (route) =>
+    route.fulfill(failing ? { status: 500, json: { error: 'FFmpeg is missing.' } } : { json: { outputPath } })
+  );
+  await page.getByTestId('tab-ai-export').click();
+  const result = page.getByTestId('render-result');
+  await page.getByTestId('render-mp4').click();
+  await expect(result).toContainText(outputPath);
+  await page.waitForTimeout(5500);
+  await expect(page.getByTestId('status-message')).toHaveCount(0);
+  await page.getByTestId('tab-beats').click();
+  await page.getByTestId('tab-ai-export').click();
+  await expect(result).toContainText(outputPath);
+  await page.getByTestId('copy-render-path').click();
+  await expect(page.getByTestId('status-message')).toContainText('Copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(outputPath);
+
+  failing = true;
+  await page.getByTestId('render-mp4').click();
+  await expect(result).toContainText('FFmpeg is missing.');
+  await expect(page.getByTestId('copy-render-path')).toHaveCount(0);
+  await page.getByTestId('dismiss-render').click();
+  await expect(result).toHaveCount(0);
+});

@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
+  Copy,
   Download,
   FileCode2,
   FilePlus2,
@@ -12,6 +13,7 @@ import {
   Layers,
   Mic,
   Plus,
+  RotateCcw,
   Scissors,
   Settings2,
   Sparkles,
@@ -25,6 +27,7 @@ import {
   generateSrtSubtitles,
   generateYouTubeChapters,
 } from '@/engine/motion';
+import { parseProjectFile } from '@/engine/projectImport';
 import { PRIMITIVE_META } from '@/engine/primitives/Primitives';
 import { StagePlayer } from '@/engine/StagePlayer';
 import { resolveMotionStyle } from '@/engine/StageRenderer';
@@ -38,6 +41,7 @@ import {
   StylePackId,
   TransitionType,
 } from '@/engine/types';
+import { loadSession, lostVoices, sessionSettings, startAutosave } from '@/lib/autosave';
 import { currentVoice, hasOtherVoice, requestNarration } from '@/lib/narration';
 import { useStudioStore } from '@/store/studioStore';
 import { CategoryModal } from './CategoryModal';
@@ -52,6 +56,19 @@ import { VoicePreviewButton } from './VoicePreviewButton';
 interface UndoSnapshot {
   project: DistillProject;
   aspect: DistillProject['aspect'];
+}
+
+interface RenderResult {
+  ok: boolean;
+  outputPath?: string;
+  error?: string;
+}
+
+/** Beats whose last voice request failed, and why. */
+interface VoiceFailures {
+  projectId: string;
+  beatIds: string[];
+  reason: string;
 }
 
 type LeftTab = 'beats' | 'shorts' | 'thumbnail' | 'ai-export';
@@ -101,6 +118,9 @@ export const StudioApp: React.FC = () => {
   const [undoSnapshot, setUndoSnapshot] = useState<UndoSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [batchProgress, setBatchProgress] = useState<string | null>(null);
+  const [voiceFailures, setVoiceFailures] = useState<VoiceFailures | null>(null);
+  const [lastRenderResult, setLastRenderResult] = useState<RenderResult | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
 
   const activeShort = project.shorts.find((s) => s.id === activeShortId) ?? null;
   const activeBeatIds = activeShort ? activeShort.beatIds : undefined;
@@ -125,6 +145,21 @@ export const StudioApp: React.FC = () => {
     );
   };
 
+  // After mount, because the server renders the starter and React needs the same first paint.
+  useEffect(() => {
+    const saved = loadSession();
+    if (saved) {
+      const { setProject, setAspect, updateSettings } = useStudioStore.getState();
+      setProject(saved.project);
+      setAspect(saved.aspect);
+      updateSettings(sessionSettings(saved.project));
+      if (lostVoices(saved.project).length > 0) {
+        setStatusMsg('Restored your last session — click Generate All Voices to reload audio.');
+      }
+    }
+    return startAutosave();
+  }, []);
+
   /** Synthesizes one beat. Returns null if its script changed while the request was running. */
   const synthesizeBeat = async (beat: ProjectBeat) => {
     const narration = await requestNarration(beat.script, settings);
@@ -137,6 +172,9 @@ export const StudioApp: React.FC = () => {
       words: narration.words,
       ...currentVoice(settings),
     });
+    setVoiceFailures(
+      (cur) => cur && { ...cur, beatIds: cur.beatIds.filter((id) => id !== beat.id) }
+    );
     return narration;
   };
 
@@ -162,53 +200,67 @@ export const StudioApp: React.FC = () => {
   const beatsNeedingVoice = project.beats.filter(needsVoice);
   const voicedBeats = project.beats.filter((b) => b.audioUrl);
   const otherVoiceCount = project.beats.filter((b) => hasOtherVoice(b, settings)).length;
+  const failedVoiceBeatIds =
+    voiceFailures?.projectId === project.id
+      ? voiceFailures.beatIds.filter((id) => project.beats.some((b) => b.id === id && b.script.trim()))
+      : [];
   /** Filling in only the missing beats would leave a video that switches voices midway. */
   const offerRegenAll =
     otherVoiceCount > 0 || (voicedBeats.length > 0 && beatsNeedingVoice.length === 0);
 
-  /** Voices beats one at a time and returns a summary: the unvoiced ones, or all with `force`. */
+  /**
+   * Voices beats one at a time and returns a summary. Covers the unvoiced beats, all of them with
+   * `force`, or just `only`. A beat that fails is remembered for a retry, and the rest still run.
+   */
   const generateVoices = async (
     onStep: (position: number, total: number) => void,
-    force = false
+    { force = false, only }: { force?: boolean; only?: string[] } = {}
   ) => {
-    const isPending = (b: ProjectBeat) => (force ? Boolean(b.script.trim()) : needsVoice(b));
+    const isPending = (b: ProjectBeat) =>
+      only || force ? (!only || only.includes(b.id)) && Boolean(b.script.trim()) : needsVoice(b);
     const { id: projectId, beats } = useStudioStore.getState().project;
     const ids = beats.filter(isPending).map((b) => b.id);
+    const failed: string[] = [];
+    let reason = '';
     let position = 0;
     let generated = 0;
-    try {
-      for (const id of ids) {
-        // Re-read the project: it may have been edited or replaced since the batch started.
-        const current = useStudioStore.getState().project;
-        if (current.id !== projectId) break;
-        position++;
-        const beat = current.beats.find((b) => b.id === id);
-        if (!beat || !isPending(beat)) continue;
-        onStep(position, ids.length);
+    setVoiceFailures(null);
+    for (const id of ids) {
+      // Re-read the project: it may have been edited or replaced since the batch started.
+      const current = useStudioStore.getState().project;
+      if (current.id !== projectId) break;
+      position++;
+      const beat = current.beats.find((b) => b.id === id);
+      if (!beat || !isPending(beat)) continue;
+      onStep(position, ids.length);
+      try {
         if (await synthesizeBeat(beat)) generated++;
+      } catch (err) {
+        failed.push(id);
+        reason = err instanceof Error ? err.message : 'TTS generation failed';
       }
-      return `${force ? 'Updated' : 'Generated'} narration for ${generated} of ${ids.length} beats.`;
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : 'TTS generation failed';
-      return `Voices stopped at beat ${position}/${ids.length}: ${reason}`;
     }
+    if (failed.length > 0) setVoiceFailures({ projectId, beatIds: failed, reason });
+    const summary = `${force ? 'Updated' : 'Generated'} ${generated}/${ids.length} voices`;
+    return failed.length > 0 ? `${summary} · ${failed.length} failed` : `${summary}.`;
   };
 
-  const handleGenerateAllVoices = async (force: boolean) => {
+  const runVoiceBatch = async (options: { force?: boolean; only?: string[] }) => {
     setBusy(true);
     const summary = await generateVoices(
       (position, total) =>
         setBatchProgress(
-          force
+          options.force
             ? `Updating voice ${position}/${total}...`
             : `Generating beat ${position}/${total}...`
         ),
-      force
+      options
     );
     setBatchProgress(null);
     setBusy(false);
     notify(summary);
   };
+  const handleGenerateAllVoices = (force: boolean) => runVoiceBatch({ force });
 
   const openGenerate = () => {
     if (!generateProgress) setGenerateError(null);
@@ -272,7 +324,11 @@ export const StudioApp: React.FC = () => {
       draftRequest.current = null;
 
       const { project: previous, aspect: previousAspect } = useStudioStore.getState();
-      const next: DistillProject = { ...drafted, brand: previous.brand };
+      const next: DistillProject = {
+        ...drafted,
+        brand: previous.brand,
+        language: request.language,
+      };
       store.setProject(next);
       store.setAspect(next.aspect);
       setTab('beats');
@@ -309,6 +365,7 @@ export const StudioApp: React.FC = () => {
 
   const handleLocalMp4Render = async () => {
     setBusy(true);
+    setLastRenderResult(null);
     notify('Starting local Playwright + FFmpeg H.264 MP4 render...');
     try {
       const res = await fetch('/api/render', {
@@ -320,17 +377,32 @@ export const StudioApp: React.FC = () => {
           beatIds: activeBeatIds,
         }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Local render failed');
-      notify(`Rendered MP4 saved to ${json.outputPath}!`);
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json) {
+        throw new Error(json?.error || `Local render failed (HTTP ${res.status})`);
+      }
+      setLastRenderResult({ ok: true, outputPath: json.outputPath });
+      notify('Your MP4 is ready.');
     } catch (err) {
-      notify(
-        err instanceof Error
-          ? err.message
-          : 'Local render requires running locally with Playwright & FFmpeg.'
-      );
+      setLastRenderResult({
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Local render requires running locally with Playwright & FFmpeg.',
+      });
+      notify('The MP4 export failed. See the Export Center for details.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const copyRenderPath = async (path: string) => {
+    try {
+      await navigator.clipboard.writeText(path);
+      notify('Copied the file path.');
+    } catch {
+      notify('Your browser blocked copying. Select the path and copy it instead.');
     }
   };
 
@@ -356,23 +428,43 @@ export const StudioApp: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  const handleProjectImport = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleProjectImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result));
-        if (parsed?.beats) {
-          store.setProject(parsed);
-          notify(`Loaded project "${parsed.title}"`);
-        }
-      } catch {
-        notify('Invalid project JSON file.');
-      }
-    };
-    reader.readAsText(file);
+    const text = await file.text().catch(() => null);
+    input.value = ''; // Lets the same file be chosen again after it is fixed
+    const result =
+      text === null
+        ? { ok: false as const, error: 'This file could not be read.' }
+        : parseProjectFile(text);
+    if (!result.ok) {
+      setImportError(`Could not import "${file.name}". ${result.error}`);
+      return;
+    }
+    setImportError(null);
+    const { project: previous, aspect: previousAspect } = useStudioStore.getState();
+    store.setProject(result.project);
+    store.setAspect(result.project.aspect);
+    notify(`Loaded project "${result.project.title}"`, { project: previous, aspect: previousAspect });
   };
+
+  /** Shown on both tabs that can start a voice batch. */
+  const voiceRetry = failedVoiceBeatIds.length > 0 && !batchProgress && (
+    <button
+      disabled={busy}
+      data-testid="retry-failed"
+      onClick={() => runVoiceBatch({ only: failedVoiceBeatIds })}
+      className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-bold transition disabled:opacity-50 shrink-0"
+    >
+      <RotateCcw className="w-3.5 h-3.5" /> Retry Failed ({failedVoiceBeatIds.length})
+    </button>
+  );
+  const voiceFailureNote = failedVoiceBeatIds.length > 0 && !batchProgress && (
+    <p data-testid="voice-failure" className="text-[11px] leading-relaxed text-rose-300">
+      {voiceFailures?.reason}
+    </p>
+  );
 
   return (
     <div className="min-h-screen bg-[#07090F] text-slate-100 flex flex-col">
@@ -609,20 +701,24 @@ export const StudioApp: React.FC = () => {
                   })}
                 </div>
 
-                <button
-                  disabled={busy || (!offerRegenAll && beatsNeedingVoice.length === 0)}
-                  data-testid="voice-all"
-                  onClick={() => handleGenerateAllVoices(offerRegenAll)}
-                  className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition disabled:opacity-50 shrink-0"
-                >
-                  <Mic className="w-3.5 h-3.5" />
-                  {batchProgress ??
-                    (offerRegenAll
-                      ? 'Re-Gen All Voices'
-                      : beatsNeedingVoice.length > 0
-                        ? `Generate All Voices (${beatsNeedingVoice.length})`
-                        : 'Generate All Voices')}
-                </button>
+                <div className="flex gap-1.5 shrink-0">
+                  <button
+                    disabled={busy || (!offerRegenAll && beatsNeedingVoice.length === 0)}
+                    data-testid="voice-all"
+                    onClick={() => handleGenerateAllVoices(offerRegenAll)}
+                    className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition disabled:opacity-50 shrink-0"
+                  >
+                    <Mic className="w-3.5 h-3.5" />
+                    {batchProgress ??
+                      (offerRegenAll
+                        ? 'Re-Gen All Voices'
+                        : beatsNeedingVoice.length > 0
+                          ? `Generate All Voices (${beatsNeedingVoice.length})`
+                          : 'Generate All Voices')}
+                  </button>
+                  {voiceRetry}
+                </div>
+                {voiceFailureNote}
 
                 {/* Selected Beat Fields */}
                 <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 flex flex-col gap-3">
@@ -1043,6 +1139,8 @@ export const StudioApp: React.FC = () => {
                     <Mic className="w-3.5 h-3.5" />
                     {batchProgress ?? 'Apply Voice to All Beats'}
                   </button>
+                  {voiceRetry}
+                  {voiceFailureNote}
                 </div>
 
                 <VoiceCloneCard notify={notify} />
@@ -1136,6 +1234,42 @@ export const StudioApp: React.FC = () => {
                       <Film className="w-4 h-4" /> Render {aspect} H.264 MP4 (Local Engine)
                     </button>
                   )}
+                  {lastRenderResult && (
+                    <div
+                      data-testid="render-result"
+                      role={lastRenderResult.ok ? 'status' : 'alert'}
+                      className={`rounded-lg border px-3 py-2.5 flex flex-col gap-2 text-xs ${
+                        lastRenderResult.ok
+                          ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-200'
+                          : 'bg-rose-500/10 border-rose-500/40 text-rose-200'
+                      }`}
+                    >
+                      <div className="font-bold">
+                        {lastRenderResult.ok ? 'MP4 saved' : 'MP4 export failed'}
+                      </div>
+                      <div className="font-mono text-[11px] break-all whitespace-pre-wrap max-h-40 overflow-y-auto select-text">
+                        {lastRenderResult.outputPath ?? lastRenderResult.error}
+                      </div>
+                      <div className="flex gap-3">
+                        {lastRenderResult.outputPath && (
+                          <button
+                            data-testid="copy-render-path"
+                            onClick={() => copyRenderPath(lastRenderResult.outputPath!)}
+                            className="flex items-center gap-1 font-bold hover:text-white"
+                          >
+                            <Copy className="w-3 h-3" /> Copy Path
+                          </button>
+                        )}
+                        <button
+                          data-testid="dismiss-render"
+                          onClick={() => setLastRenderResult(null)}
+                          className="font-bold hover:text-white"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <div className="grid grid-cols-3 gap-1.5">
                     <button
                       data-testid="download-chapters"
@@ -1173,6 +1307,22 @@ export const StudioApp: React.FC = () => {
                     <Upload className="w-3 h-3" /> Import Project JSON
                     <input data-testid="import-json" type="file" accept=".json" onChange={handleProjectImport} className="hidden" />
                   </label>
+                  {importError && (
+                    <div
+                      data-testid="import-error"
+                      role="alert"
+                      className="rounded-lg border bg-rose-500/10 border-rose-500/40 text-rose-200 px-3 py-2.5 text-xs flex items-start justify-between gap-3"
+                    >
+                      <span className="break-words min-w-0">{importError}</span>
+                      <button
+                        onClick={() => setImportError(null)}
+                        aria-label="Dismiss import error"
+                        className="hover:text-white"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

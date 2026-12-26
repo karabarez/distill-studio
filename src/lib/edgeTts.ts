@@ -81,7 +81,7 @@ export async function synthesizeEdgeTts(
 ): Promise<SpeechTiming & { audio: Buffer }> {
   if (!VOICE_PATTERN.test(voice)) {
     throw new EdgeTtsError(
-      `"${voice}" is not a valid Edge-TTS voice. Use a name like en-US-AndrewNeural.`,
+      `"${voice}" is not a valid Edge-TTS voice. Use a name like en-US-AvaNeural.`,
       400
     );
   }
