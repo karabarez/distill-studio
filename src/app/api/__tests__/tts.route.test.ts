@@ -4,7 +4,8 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../tts/route';
-import { jsonRequest, stubCleanEnv, stubFetch } from './helpers';
+import { resetTtsQuotas } from '@/server/ttsGuard';
+import { CROSS_ORIGIN, jsonRequest, stubCleanEnv, stubFetch } from './helpers';
 
 const { runWorker, toStream } = vi.hoisted(() => ({ runWorker: vi.fn(), toStream: vi.fn() }));
 
@@ -21,8 +22,8 @@ vi.mock('msedge-tts', () => ({
   },
 }));
 
-const post = async (body: unknown) => {
-  const res = await POST(jsonRequest(body));
+const post = async (body: unknown, headers: Record<string, string> = {}) => {
+  const res = await POST(jsonRequest(body, headers));
   return { status: res.status, json: await res.json() };
 };
 
@@ -30,6 +31,7 @@ describe('POST /api/tts', () => {
   let fetchMock: ReturnType<typeof stubFetch>;
   beforeEach(() => {
     vi.resetAllMocks();
+    resetTtsQuotas();
     stubCleanEnv();
     fetchMock = stubFetch();
   });
@@ -45,14 +47,76 @@ describe('POST /api/tts', () => {
     expect((await post(undefined)).status).toBe(500);
   });
 
-  it.each([
-    ['elevenlabs', /ElevenLabs API key/],
-    ['openai', /OpenAI API key/],
-  ])('asks for a key when %s has none', async (provider, message) => {
-    const { status, json } = await post({ text: 'Hi', provider });
+  it('refuses requests from other websites', async () => {
+    expect((await post({ text: 'Hi' }, CROSS_ORIGIN)).status).toBe(403);
+    expect(toStream).not.toHaveBeenCalled();
+  });
+
+  it('uses the server ElevenLabs key on a local install only', async () => {
+    const request = { text: 'Hi', provider: 'elevenlabs' };
+    const sentKey = () => (fetchMock.mock.lastCall![1].headers as Record<string, string>)['xi-api-key'];
+    expect((await post(request)).json.error).toMatch(/ElevenLabs API key/);
+
+    vi.stubEnv('ELEVENLABS_API_KEY', 'server-key');
+    fetchMock.mockImplementation(async () => Response.json({ audio_base64: 'QUJD' }));
+    expect((await post(request)).status).toBe(200);
+    expect(sentKey()).toBe('server-key');
+
+    for (const [name, value] of [['VERCEL', '1'], ['NEXT_PUBLIC_RUNTIME_MODE', 'vercel']]) {
+      vi.stubEnv('VERCEL', '');
+      vi.stubEnv(name, value);
+      fetchMock.mockClear();
+      const refused = await post(request);
+      expect(refused.status).toBe(400);
+      expect(refused.json.error).toMatch(/ElevenLabs API key/);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect((await post({ ...request, elevenlabsKey: 'visitor-key' })).status).toBe(200);
+      expect(sentKey()).toBe('visitor-key');
+    }
+  });
+
+  it('explains that OpenAI narration is gone, even with a key', async () => {
+    vi.stubEnv('OPENAI_API_KEY', 'server-key');
+    const { status, json } = await post({ text: 'Hi', provider: 'openai', openaiKey: 'k' });
     expect(status).toBe(400);
-    expect(json.error).toMatch(message);
+    expect(json.error).toMatch(/Edge-TTS.*ElevenLabs.*Kokoro.*Clone/);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['edge', 'kokoro', 'elevenlabs', 'clone-local'])(
+    'limits the length of %s narration',
+    async (provider) => {
+      const { status, json } = await post({ text: 'a'.repeat(1501), provider });
+      expect(status).toBe(400);
+      expect(json.error).toMatch(/1,501 characters.*1,500 per beat.*Split/);
+    }
+  );
+
+  describe('free narration limit', () => {
+    const FROM = { 'x-forwarded-for': '1.2.3.4' };
+    beforeEach(() => {
+      vi.stubEnv('FREE_TTS_MAX_PER_HOUR', '2');
+      toStream.mockImplementation(() => ({
+        audioStream: Readable.from([Buffer.alloc(6000)]),
+        metadataStream: Readable.from([]),
+      }));
+    });
+
+    it('applies per visitor on hosted sites', async () => {
+      vi.stubEnv('VERCEL', '1');
+      expect((await post({ text: 'a'.repeat(1500) }, FROM)).status).toBe(200);
+      expect((await post({ text: 'Hi' }, FROM)).status).toBe(200);
+      const res = await POST(jsonRequest({ text: 'Hi' }, FROM));
+      expect(res.status).toBe(429);
+      expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(3500);
+      expect((await res.json()).error).toMatch(/2 free narrations per hour.*60 minutes/);
+      expect(toStream).toHaveBeenCalledTimes(2);
+      expect((await post({ text: 'Hi' }, { 'x-forwarded-for': '5.6.7.8' })).status).toBe(200);
+    });
+
+    it('does not apply to a local install', async () => {
+      for (let i = 0; i < 4; i++) expect((await post({ text: 'Hi' }, FROM)).status).toBe(200);
+    });
   });
 
   it('turns ElevenLabs character timings into words', async () => {
@@ -88,20 +152,11 @@ describe('POST /api/tts', () => {
     expect(init.headers).toMatchObject({ 'xi-api-key': 'test-key' });
   });
 
-  it('returns OpenAI audio with estimated words', async () => {
-    fetchMock.mockResolvedValue(new Response('ABC'));
-    const { status, json } = await post({ text: 'Hi there', provider: 'openai', openaiKey: 'k' });
-    expect(status).toBe(200);
-    expect(json.audioDataUrl).toBe('data:audio/mpeg;base64,QUJD');
-    expect(json.words.map((w: { word: string }) => w.word)).toEqual(['Hi', 'there']);
-  });
-
-  it.each(['elevenlabs', 'openai'])('passes on %s errors', async (provider) => {
+  it('passes on ElevenLabs errors', async () => {
     fetchMock.mockResolvedValue(new Response('quota exceeded', { status: 429 }));
     const { status, json } = await post({
       text: 'Hi',
-      provider,
-      openaiKey: 'k',
+      provider: 'elevenlabs',
       elevenlabsKey: 'k',
     });
     expect(status).toBe(429);

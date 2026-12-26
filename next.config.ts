@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Lets the studio hide local-only features on Vercel, even if this was never set there.
+  env: process.env.VERCEL ? { NEXT_PUBLIC_RUNTIME_MODE: 'vercel' } : {},
   images: {
     unoptimized: true,
   },

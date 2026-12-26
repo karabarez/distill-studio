@@ -16,6 +16,8 @@ import {
   peekQuota,
   refundQuota,
 } from '@/server/aiGuard';
+import { checkSameOrigin } from '@/server/originGuard';
+import { isHosted } from '@/server/runtime';
 
 /** Deep dives can take a few minutes to write. */
 export const maxDuration = 300;
@@ -23,7 +25,7 @@ const MODEL_TIMEOUT_MS = 280_000;
 /** Keeps free runs within the free provider's token limits. */
 const FREE_TOPIC_MAX_CHARS = 6000;
 
-const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-6-luna';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-6';
 
@@ -39,9 +41,6 @@ class StoryboardError extends Error {
 
 const cutOff = () =>
   new StoryboardError('The model ran out of room before finishing. Pick a shorter length.', 502);
-
-const isHosted = () =>
-  Boolean(process.env.VERCEL) || process.env.NEXT_PUBLIC_RUNTIME_MODE === 'vercel';
 
 /** On a public site a server-side key would be open to every visitor, so only theirs counts. */
 function requireKey(provided: unknown, envKey: string | undefined, name: string): string {
@@ -223,6 +222,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const crossOrigin = checkSameOrigin(req);
+  if (crossOrigin) return crossOrigin;
+
   try {
     const body = await req.json();
     const topic = String(body.topic || '').trim();

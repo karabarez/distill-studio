@@ -70,7 +70,7 @@ describe('synthesizeEdgeTts', () => {
     setMetadata.mockRejectedValue(handshakeError(upstream));
     await expect(synthesizeEdgeTts('Hello', VOICE)).rejects.toMatchObject({
       status,
-      message: expect.stringMatching(/rate-limiting.*ElevenLabs or OpenAI.*locally/),
+      message: expect.stringMatching(/rate-limiting.*ElevenLabs.*locally/),
     });
     expect(setMetadata).toHaveBeenCalledTimes(1);
   });

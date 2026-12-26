@@ -16,7 +16,7 @@ const RETRY_BUDGET_MS = 30_000;
 const VOICE_PATTERN = /^[a-z]{2,3}(-[A-Za-z0-9]+)+Neural$/;
 
 const ALTERNATIVES =
-  'switch Voice Engine to ElevenLabs or OpenAI (BYO key) in AI / Export settings, or run DistillStudio locally with `npm run dev`';
+  'switch Voice Engine to ElevenLabs (BYO key) in AI / Export settings, or run DistillStudio locally with `npm run dev`';
 
 export class EdgeTtsError extends Error {
   constructor(

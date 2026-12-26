@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodePcmWav } from '@/engine/audioExtract';
 import { POST } from '../tts/clone/route';
-import { stubCleanEnv, stubFetch } from './helpers';
+import { CROSS_ORIGIN, stubCleanEnv, stubFetch } from './helpers';
 
 const WAV = encodePcmWav(new Float32Array(100), 24000);
 const VALID = { name: 'My Voice', mode: 'local-clone', consent: 'true' };
@@ -54,6 +54,24 @@ describe('POST /api/tts/clone', () => {
     expect(status).toBe(400);
     expect(json.error).toMatch(message);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses requests from other websites', async () => {
+    expect((await post(VALID, WAV, CROSS_ORIGIN)).status).toBe(403);
+  });
+
+  it('uses the server ElevenLabs key on a local install only', async () => {
+    const fields = { ...VALID, mode: 'elevenlabs' };
+    vi.stubEnv('ELEVENLABS_API_KEY', 'server-key');
+    fetchMock.mockImplementation(async () => Response.json({ voice_id: 'v1' }));
+    expect((await post(fields)).status).toBe(200);
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({ 'xi-api-key': 'server-key' });
+
+    vi.stubEnv('VERCEL', '1');
+    const { status, json } = await post(fields);
+    expect(status).toBe(400);
+    expect(json.error).toMatch(/ElevenLabs API key/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('turns away oversized uploads by their declared length', async () => {

@@ -17,7 +17,7 @@ describe('hasOtherVoice', () => {
 
   it.each([
     ['another Edge voice', { ttsVoice: 'en-GB-SoniaNeural' }],
-    ['another engine', { ttsProvider: 'openai' as const }],
+    ['another engine', { ttsProvider: 'kokoro' as const }],
     ['a local clone', { ttsProvider: 'clone-local' as const, clonedSamplePath: 'a.wav' }],
   ])('notices %s', (_, change) => {
     expect(hasOtherVoice(voiced, { ...settings, ...change })).toBe(true);

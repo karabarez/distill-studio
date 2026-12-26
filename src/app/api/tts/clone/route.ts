@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { checkSameOrigin } from '@/server/originGuard';
+import { isHosted } from '@/server/runtime';
 import { isWav, saveVoiceSample } from '@/server/voiceSamples';
 
 export const maxDuration = 120;
@@ -36,6 +38,9 @@ async function cloneWithElevenLabs(wav: File, name: string, apiKey: string) {
 
 /** Clones a voice from a WAV sample, with ElevenLabs or for the local Chatterbox worker. */
 export async function POST(req: NextRequest) {
+  const crossOrigin = checkSameOrigin(req);
+  if (crossOrigin) return crossOrigin;
+
   try {
     // Turn away oversized uploads before reading them into memory.
     if (Number(req.headers.get('content-length')) > MAX_FILE_BYTES + 64 * 1024) {
@@ -57,14 +62,14 @@ export async function POST(req: NextRequest) {
 
     const mode = form.get('mode');
     if (mode === 'elevenlabs') {
-      const apiKey = String(
-        form.get('elevenlabsKey') || process.env.ELEVENLABS_API_KEY || ''
-      ).trim();
+      // On a public site the server's key would let every visitor clone voices on it.
+      const serverKey = isHosted() ? '' : process.env.ELEVENLABS_API_KEY;
+      const apiKey = String(form.get('elevenlabsKey') || serverKey || '').trim();
       if (!apiKey) return fail('Add your ElevenLabs API key to clone with ElevenLabs.');
       return await cloneWithElevenLabs(file, name, apiKey);
     }
     if (mode === 'local-clone') {
-      if (process.env.VERCEL || process.env.NEXT_PUBLIC_RUNTIME_MODE === 'vercel') {
+      if (isHosted()) {
         return fail(
           'Free offline voice cloning only runs on a local install. On this site, use ElevenLabs Instant Clone with your own key.'
         );

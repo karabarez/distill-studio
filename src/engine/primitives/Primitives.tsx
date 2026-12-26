@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { clamp, easeOutCubic, findWordOffsetMs, interpolate, spring } from '../motion';
+import { sanitizeSvg } from '../sanitizeSvg';
 import { takeawayText } from '../storyboardPrimitives';
 import { StylePack } from '../themes';
 import { PrimitiveType, WordTimestamp } from '../types';
@@ -1405,6 +1406,8 @@ const CustomSVGPrimitive: React.FC<PrimitiveRenderContext> = ({ isVertical, pack
     props.svgCode,
     `<svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg"><circle cx="100" cy="60" r="42" fill="none" stroke="${pack.accent}" stroke-width="5"/><circle cx="100" cy="60" r="14" fill="${pack.accentSecondary}"/></svg>`
   );
+  // Project files can come from anyone, and this component renders on every frame.
+  const safeSvg = useMemo(() => sanitizeSvg(svgCode), [svgCode]);
 
   return (
     <div
@@ -1425,7 +1428,7 @@ const CustomSVGPrimitive: React.FC<PrimitiveRenderContext> = ({ isVertical, pack
       </div>
       <div
         style={{ width: '100%', maxWidth: 640 }}
-        dangerouslySetInnerHTML={{ __html: svgCode }}
+        dangerouslySetInnerHTML={{ __html: safeSvg }}
       />
     </div>
   );

@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetQuotas } from '@/server/aiGuard';
 import { GET, POST } from '../ai/storyboard/route';
-import { jsonRequest, stubCleanEnv, stubFetch } from './helpers';
+import { CROSS_ORIGIN, jsonRequest, stubCleanEnv, stubFetch } from './helpers';
 
 const DRAFT = JSON.stringify({
   title: 'Tides',
@@ -128,6 +128,19 @@ describe('/api/ai/storyboard', () => {
       expect((await post({ topic: 'Tides' })).status).toBe(503);
       expect((await getStatus()).remaining).toBe(2);
     });
+  });
+
+  it('refuses requests from other websites before using any quota', async () => {
+    vi.stubEnv('GROQ_API_KEY', 'server-key');
+    expect((await post({ topic: 'Tides' }, { ...FROM, ...CROSS_ORIGIN })).status).toBe(403);
+    expect((await getStatus()).remaining).toBe(3);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('writes OpenAI scripts with gpt-6-luna by default', async () => {
+    fetchMock.mockResolvedValue(chatReply());
+    expect((await post({ topic: 'Tides', provider: 'openai', openaiKey: 'k' })).status).toBe(200);
+    expect(sentBody().model).toBe('gpt-6-luna');
   });
 
   it('rejects empty topics, oversized free topics, and unknown providers', async () => {

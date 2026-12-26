@@ -19,7 +19,7 @@ DistillStudio draws its scenes in code instead of stitching stock clips together
 - **Five starting points:** finance and business, AI and tech, science and health, history and geopolitics, and psychology and culture. Each has its own look, pacing, and working demo.
 - **Paste evidence, get a visual:** a quote becomes an article highlight, CSV rows become a chart, and a city list (`New York → Suez → Tokyo`) becomes a map.
 - **Pacing heatmap with one-click Auto-Fix:** finds slow hooks and long static stretches before you export.
-- **Narration and sound:** free Edge-TTS voices, offline Kokoro-82M, or your own ElevenLabs or OpenAI key. You can clone your own voice. Sound effects are generated in code.
+- **Narration and sound:** free Edge-TTS voices, offline Kokoro-82M, or your own ElevenLabs key. You can clone your own voice. Sound effects are generated in code.
 - **Four languages:** English, Hinglish, Hindi, and Spanish.
 - **Publishing tools:** thumbnail lab with a YouTube feed preview, Shorts slicer with a safe-zone overlay, chapters, and SRT captions.
 
@@ -62,8 +62,9 @@ Copy `.env.example` to `.env.local` and set `GROQ_API_KEY` or `OPENROUTER_API_KE
 | `OPENROUTER_MODEL` | `deepseek/deepseek-chat-v3-0324` | OpenRouter model |
 | `FREE_AI_ENABLED` | `true` when a key is set | Set to `false` to switch Instant AI off |
 | `FREE_AI_MAX_PER_DAY` | `3` | Free videos per IP address every 24 hours |
+| `FREE_TTS_MAX_PER_HOUR` | `60` | Free Edge-TTS narrations per IP address every hour, on hosted sites |
 
-The daily count is kept in memory: a restart or redeploy clears it, and each serverless instance keeps its own. Treat it as a courtesy limit and **set a spending limit with your AI provider** as the real cap. If you self-host, put the app behind a reverse proxy that sets `X-Forwarded-For`; without one, visitors can fake their address.
+Both counts are kept in memory: a restart or redeploy clears them, and each serverless instance keeps its own. Treat them as courtesy limits and **set a spending limit with your AI provider** as the real cap. If you self-host, put the app behind a reverse proxy that sets `X-Forwarded-For`; without one, visitors can fake their address.
 
 For the Advanced tab, `OPENAI_MODEL`, `GEMINI_MODEL`, and `ANTHROPIC_MODEL` choose the models.
 
@@ -109,11 +110,11 @@ LIVE_E2E=1 BASE_URL=https://your-app.vercel.app npm run test:e2e -- live-smoke  
 
 ## Deploy Free to Vercel
 
-DistillStudio deploys cleanly to Vercel's free tier (`NEXT_PUBLIC_RUNTIME_MODE=vercel`) with live browser preview, Web Audio SFX, Thumbnail Lab PNG export, YouTube Chapters/SRT export, free Edge-TTS narration (no key), AI storyboarding (Instant AI, ChatGPT/Claude copy-paste, or BYO key), and BYO-key ElevenLabs/OpenAI TTS.
+DistillStudio deploys cleanly to Vercel's free tier (`NEXT_PUBLIC_RUNTIME_MODE=vercel`) with live browser preview, Web Audio SFX, Thumbnail Lab PNG export, YouTube Chapters/SRT export, free Edge-TTS narration (no key), AI storyboarding (Instant AI, ChatGPT/Claude copy-paste, or BYO key), and BYO-key ElevenLabs narration. Hosted copies ignore the server's own OpenAI, Gemini, Anthropic, and ElevenLabs keys, so visitors can't spend them.
 
 For Instant AI, add `GROQ_API_KEY` or `OPENROUTER_API_KEY` to the project's environment variables, plus `FREE_AI_MAX_PER_DAY` if you want a different limit, then redeploy.
 
-Microsoft may rate-limit Edge-TTS on shared serverless IPs. If that happens, use an ElevenLabs/OpenAI key or run locally. Kokoro-82M is local-only.
+Microsoft may rate-limit Edge-TTS on shared serverless IPs. If that happens, use an ElevenLabs key or run locally. Kokoro-82M is local-only.
 
 ---
 
