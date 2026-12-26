@@ -73,7 +73,7 @@ export function takeawayText(raw: Json, script: string): string {
   return `${sentence.slice(0, MAX_TAKEAWAY_CHARS).replace(/[\s,;:]+\S*$/, '')}…`;
 }
 
-/** Primitives the model may use. CustomSVG is excluded because it injects raw HTML. */
+/** Primitives the model may use. CustomSVG is excluded because it takes raw markup. */
 export const AI_PRIMITIVES: Partial<Record<PrimitiveType, PrimitiveSpec>> = {
   ArticleHighlight: {
     prompt: `{ "source": string (UPPERCASE masthead), "date": string, "headline": string (max 90 chars), "body": string (1-2 sentences, max 220 chars), "highlight": string (3-8 words copied EXACTLY from "body") }

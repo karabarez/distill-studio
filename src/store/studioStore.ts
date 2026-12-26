@@ -22,7 +22,7 @@ export const DEFAULT_ELEVENLABS_VOICE_ID = 'pNInz6obpgDQGcFmaJgB';
 export interface UserSettings {
   /** The language new videos are written in */
   language: LanguageId;
-  ttsProvider: 'edge' | 'kokoro' | 'elevenlabs' | 'openai' | 'clone-local';
+  ttsProvider: 'edge' | 'kokoro' | 'elevenlabs' | 'clone-local';
   ttsVoice: string;
   aiProvider: 'openai' | 'gemini' | 'anthropic' | 'ollama';
   openaiKey: string;

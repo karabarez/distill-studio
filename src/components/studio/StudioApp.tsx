@@ -82,6 +82,9 @@ const TRANSITION_OPTIONS: { value: TransitionType; label: string }[] = [
   { value: 'cut', label: 'Hard Cut' },
 ];
 
+/** Hosted copies cannot render MP4s: that needs FFmpeg and a browser on the server. */
+const IS_HOSTED = process.env.NEXT_PUBLIC_RUNTIME_MODE === 'vercel';
+
 export const StudioApp: React.FC = () => {
   const store = useStudioStore();
   const { project, selectedBeatId, activeShortId, frame, aspect, showSafeZone, settings } =
@@ -990,7 +993,6 @@ export const StudioApp: React.FC = () => {
                     <option value="edge">Edge-TTS (Free Neural Voice + Word Sync)</option>
                     <option value="kokoro">Kokoro-82M (100% Offline Local Worker)</option>
                     <option value="elevenlabs">ElevenLabs (BYO Key + Word Sync)</option>
-                    <option value="openai">OpenAI TTS (BYO Key)</option>
                     <option value="clone-local">Clone Your Voice (Offline Local — Chatterbox)</option>
                   </select>
                   {settings.ttsProvider === 'edge' && (
@@ -1018,15 +1020,6 @@ export const StudioApp: React.FC = () => {
                       placeholder="ElevenLabs API Key"
                       value={settings.elevenlabsKey}
                       onChange={(e) => store.updateSettings({ elevenlabsKey: e.target.value })}
-                      className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono"
-                    />
-                  )}
-                  {settings.ttsProvider === 'openai' && (
-                    <input
-                      type="password"
-                      placeholder="OpenAI API Key (shared with AI generation)"
-                      value={settings.openaiKey}
-                      onChange={(e) => store.updateSettings({ openaiKey: e.target.value })}
                       className="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono"
                     />
                   )}
@@ -1123,13 +1116,26 @@ export const StudioApp: React.FC = () => {
                 {/* Export Center */}
                 <div className="p-3.5 rounded-xl bg-emerald-950/20 border border-emerald-500/30 flex flex-col gap-2.5">
                   <div className="text-xs font-bold text-emerald-300">Export Center</div>
-                  <button
-                    disabled={busy}
-                    onClick={handleLocalMp4Render}
-                    className="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition disabled:opacity-50"
-                  >
-                    <Film className="w-4 h-4" /> Render {aspect} H.264 MP4 (Local Engine)
-                  </button>
+                  {IS_HOSTED ? (
+                    <p
+                      data-testid="hosted-export-note"
+                      className="text-xs leading-relaxed text-slate-300 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2.5"
+                    >
+                      MP4 rendering runs locally for free ($0 server cost). Download your{' '}
+                      <code className="font-mono text-emerald-300">project.json</code> below and run
+                      locally with <code className="font-mono text-emerald-300">npm run dev</code> or
+                      Docker — zero-install browser MP4 export is coming in v0.2.
+                    </p>
+                  ) : (
+                    <button
+                      data-testid="render-mp4"
+                      disabled={busy}
+                      onClick={handleLocalMp4Render}
+                      className="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition disabled:opacity-50"
+                    >
+                      <Film className="w-4 h-4" /> Render {aspect} H.264 MP4 (Local Engine)
+                    </button>
+                  )}
                   <div className="grid grid-cols-3 gap-1.5">
                     <button
                       data-testid="download-chapters"

@@ -4,6 +4,9 @@ import { vi } from 'vitest';
 export const jsonRequest = (body: unknown, headers: Record<string, string> = {}) =>
   new NextRequest('http://localhost/api', { method: 'POST', body: JSON.stringify(body), headers });
 
+/** What a browser sends when another website calls this API. */
+export const CROSS_ORIGIN = { origin: 'https://evil.example', host: 'localhost:3000' };
+
 /** Clears every variable that changes how the routes behave, whatever the developer has set. */
 export function stubCleanEnv() {
   for (const name of [
@@ -19,6 +22,7 @@ export function stubCleanEnv() {
     'OPENROUTER_MODEL',
     'FREE_AI_ENABLED',
     'FREE_AI_MAX_PER_DAY',
+    'FREE_TTS_MAX_PER_HOUR',
     'OLLAMA_BASE_URL',
     'DISTILL_PYTHON_BIN',
   ]) {

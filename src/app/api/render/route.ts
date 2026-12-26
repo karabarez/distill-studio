@@ -3,6 +3,8 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { checkSameOrigin } from '@/server/originGuard';
+import { isHosted } from '@/server/runtime';
 
 const execFileAsync = promisify(execFile);
 
@@ -10,7 +12,10 @@ const execFileAsync = promisify(execFile);
 const TIMEOUT_MS = 30 * 60_000;
 
 export async function POST(req: NextRequest) {
-  if (process.env.VERCEL || process.env.NEXT_PUBLIC_RUNTIME_MODE === 'vercel') {
+  const crossOrigin = checkSameOrigin(req);
+  if (crossOrigin) return crossOrigin;
+
+  if (isHosted()) {
     return NextResponse.json(
       {
         error:

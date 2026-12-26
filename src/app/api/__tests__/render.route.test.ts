@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../render/route';
-import { jsonRequest, stubCleanEnv } from './helpers';
+import { CROSS_ORIGIN, jsonRequest, stubCleanEnv } from './helpers';
 
 const { runWorker } = vi.hoisted(() => ({ runWorker: vi.fn() }));
 vi.mock('node:child_process', async () => {
@@ -39,6 +39,12 @@ describe('POST /api/render', () => {
       beatIds: ['b1'],
       outputMp4: outputPath,
     });
+  });
+
+  it('refuses requests from other websites', async () => {
+    const res = await POST(jsonRequest({ project: PROJECT }, CROSS_ORIGIN));
+    expect(res.status).toBe(403);
+    expect(runWorker).not.toHaveBeenCalled();
   });
 
   it('keeps files inside out/, whatever the project id says', async () => {

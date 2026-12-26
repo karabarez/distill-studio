@@ -2,13 +2,19 @@ import { NextRequest, NextResponse } from 'next/server';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { estimateWordTimestamps } from '@/engine/motion';
 import { WordTimestamp } from '@/engine/types';
 import { DEFAULT_LANGUAGE, LANGUAGES } from '@/engine/languages';
 import { EdgeTtsError, synthesizeEdgeTts } from '@/lib/edgeTts';
+import { getClientIp } from '@/server/aiGuard';
+import { checkSameOrigin } from '@/server/originGuard';
+import { isHosted } from '@/server/runtime';
+import { consumeTtsQuota } from '@/server/ttsGuard';
 import { resolveVoiceSample } from '@/server/voiceSamples';
 
 const execFileAsync = promisify(execFile);
+
+/** About 90 seconds of speech, far more than one beat needs. */
+const MAX_TEXT_CHARS = 1500;
 
 interface LocalEngine {
   name: string;
@@ -65,6 +71,9 @@ async function synthesizeLocally(text: string, engine: LocalEngine) {
 }
 
 export async function POST(req: NextRequest) {
+  const crossOrigin = checkSameOrigin(req);
+  if (crossOrigin) return crossOrigin;
+
   try {
     const body = await req.json();
     const text = String(body.text || '').trim();
@@ -73,10 +82,30 @@ export async function POST(req: NextRequest) {
     if (!text) {
       return NextResponse.json({ error: 'Narration text is empty.' }, { status: 400 });
     }
+    if (text.length > MAX_TEXT_CHARS) {
+      return NextResponse.json(
+        {
+          error: `This narration has ${text.length.toLocaleString('en-US')} characters, and the limit is ${MAX_TEXT_CHARS.toLocaleString('en-US')} per beat. Split it into two or more beats.`,
+        },
+        { status: 400 }
+      );
+    }
+    // Clients from before OpenAI retired its speech models can still ask for this.
+    if (provider === 'openai') {
+      return NextResponse.json(
+        {
+          error:
+            'OpenAI narration was removed because OpenAI is shutting down its speech models. Switch Voice Engine to Edge-TTS (free), ElevenLabs, Kokoro-82M, or Clone Your Voice in AI / Export settings.',
+        },
+        { status: 400 }
+      );
+    }
 
     // 1. ElevenLabs (Works on both Vercel and Local with BYO key)
     if (provider === 'elevenlabs') {
-      const apiKey = String(body.elevenlabsKey || process.env.ELEVENLABS_API_KEY || '').trim();
+      // On a public site the server's key would be open to every visitor, so only theirs counts.
+      const serverKey = isHosted() ? '' : process.env.ELEVENLABS_API_KEY;
+      const apiKey = String(body.elevenlabsKey || serverKey || '').trim();
       const voiceId = String(body.elevenlabsVoiceId || 'pNInz6obpgDQGcFmaJgB').trim();
       if (!apiKey) {
         return NextResponse.json(
@@ -86,7 +115,7 @@ export async function POST(req: NextRequest) {
       }
 
       const resp = await fetch(
-        `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/with-timestamps`,
+        `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps`,
         {
           method: 'POST',
           headers: {
@@ -143,44 +172,19 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. OpenAI TTS (Works on both Vercel and Local with BYO key)
-    if (provider === 'openai') {
-      const apiKey = String(body.openaiKey || process.env.OPENAI_API_KEY || '').trim();
-      if (!apiKey) {
-        return NextResponse.json(
-          { error: 'Add your OpenAI API key in AI / Export settings.' },
-          { status: 400 }
-        );
-      }
-
-      const resp = await fetch('https://api.openai.com/v1/audio/speech', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'gpt-4o-mini-tts',
-          voice: 'onyx',
-          input: text,
-        }),
-      });
-      if (!resp.ok) {
-        const msg = await resp.text();
-        return NextResponse.json({ error: `OpenAI TTS error: ${msg}` }, { status: resp.status });
-      }
-      const arrBuf = await resp.arrayBuffer();
-      const b64 = Buffer.from(arrBuf).toString('base64');
-      const est = estimateWordTimestamps(text);
-      return NextResponse.json({
-        audioDataUrl: `data:audio/mpeg;base64,${b64}`,
-        durationMs: est.durationMs,
-        words: est.words,
-      });
-    }
-
-    // 3. Edge-TTS (Free, pure Node, works on both Vercel and Local with no key)
+    // 2. Edge-TTS (Free, pure Node, works on both Vercel and Local with no key)
     if (provider === 'edge') {
+      if (isHosted()) {
+        const { allowed, limit, retryAfterSec } = consumeTtsQuota(getClientIp(req.headers));
+        if (!allowed) {
+          return NextResponse.json(
+            {
+              error: `You've reached this site's limit of ${limit} free narrations per hour. Try again in ${Math.ceil(retryAfterSec / 60)} minutes, use your own ElevenLabs key in AI / Export settings, or run DistillStudio locally for no limit.`,
+            },
+            { status: 429, headers: { 'Retry-After': String(retryAfterSec) } }
+          );
+        }
+      }
       const voice = String(body.voice || LANGUAGES[DEFAULT_LANGUAGE].defaultVoice).trim();
       const { audio, durationMs, words } = await synthesizeEdgeTts(text, voice);
       return NextResponse.json({
@@ -190,13 +194,13 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 4. Offline engines via the optional Python worker (Local only)
+    // 3. Offline engines via the optional Python worker (Local only)
     if (provider === 'kokoro' || provider === 'clone-local') {
       const label = provider === 'kokoro' ? 'Offline Kokoro-82M' : 'Offline voice cloning';
-      if (process.env.VERCEL || process.env.NEXT_PUBLIC_RUNTIME_MODE === 'vercel') {
+      if (isHosted()) {
         return NextResponse.json(
           {
-            error: `${label} only runs on a local install. Switch Voice Engine to Edge-TTS (free, no key) or ElevenLabs/OpenAI (BYO key), or run locally via \`npm run dev\`.`,
+            error: `${label} only runs on a local install. Switch Voice Engine to Edge-TTS (free, no key) or ElevenLabs (BYO key), or run locally via \`npm run dev\`.`,
           },
           { status: 400 }
         );
@@ -215,7 +219,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json(
-      { error: `Unknown voice engine "${provider}". Use edge, kokoro, clone-local, elevenlabs, or openai.` },
+      { error: `Unknown voice engine "${provider}". Use edge, kokoro, clone-local, or elevenlabs.` },
       { status: 400 }
     );
   } catch (err) {

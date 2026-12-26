@@ -9,7 +9,7 @@
 - [x] **Live Retention Pacing Heatmap + 1-Click Auto-Fix:** Flags slow first-8s hooks and >4s static stretches directly on the timeline.
 - [x] **Paste Real Evidence → Instant Visual:** Paste quote/URL → `ArticleHighlight`, CSV/numbers → `LiveChart`, city route → `VectorMap`.
 - [x] **Thumbnail A/B Lab + YouTube Mobile Feed Simulator + Shorts Safe-Zone Overlay.**
-- [x] **Local Playwright/FFmpeg H.264 Worker + Pluggable TTS:** Edge-TTS, BYO ElevenLabs/OpenAI, and local offline Kokoro-82M worker + procedural Web Audio foley SFX.
+- [x] **Local Playwright/FFmpeg H.264 Worker + Pluggable TTS:** Edge-TTS, BYO ElevenLabs, and local offline Kokoro-82M worker + procedural Web Audio foley SFX.
 - [x] **Voice Cloning from 15–30s MP4/Audio Sample:** In-browser audio extraction, then free offline cloning with a local Chatterbox TTS (MIT) worker or BYO-key ElevenLabs Instant Voice Clone (hosted + local).
 - [x] **Automated Vitest Engine Test Suite:** Unit tests covering timeline/spring math, word sync, retention analysis & auto-fix, evidence parsers, procedural WAV synthesis, category blueprints, motion style resolution, and studio store mutations.
 

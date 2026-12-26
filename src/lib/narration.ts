@@ -43,7 +43,6 @@ export async function requestNarration(
       elevenlabsKey: settings.elevenlabsKey,
       elevenlabsVoiceId: settings.elevenlabsVoiceId,
       samplePath: settings.clonedSamplePath,
-      openaiKey: settings.openaiKey,
     }),
     signal,
   });

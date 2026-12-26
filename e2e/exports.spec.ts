@@ -90,3 +90,34 @@ test('restores a project from its exported JSON', async ({ page }) => {
   await expect(page.getByTestId('beat-pill')).toHaveCount(starter.beats.length);
   await expect(page.getByTestId('beat-script')).toHaveValue(starter.beats[0].script);
 });
+
+test('offers MP4 export only where it works', async ({ page }) => {
+  await page.getByTestId('tab-ai-export').click();
+  // Set HOSTED_E2E=1 when BASE_URL is a hosted build.
+  const hosted = Boolean(process.env.HOSTED_E2E);
+  await expect(page.getByTestId('render-mp4')).toHaveCount(hosted ? 0 : 1);
+  await expect(page.getByTestId('hosted-export-note')).toHaveCount(hosted ? 1 : 0);
+  await expect(page.getByTestId('download-json')).toBeVisible();
+  await expect(page.getByTestId('voice-engine').locator('option[value=openai]')).toHaveCount(0);
+});
+
+test('draws an imported SVG without running code hidden in it', async ({ page }) => {
+  const attack = 'window.__hacked = 1';
+  const svgCode = `<svg viewBox="0 0 9 9" onload="${attack}"><rect data-testid="shape" width="9" height="9"/>
+    <script>${attack}</script><image href="x:" onerror="${attack}"/><img src=x onerror="${attack}">
+    <foreignObject><img src=x onerror="${attack}"></foreignObject>
+    <title><img src=x onerror="${attack}"></title><desc><style><img src=x onerror="${attack}"></style></desc>
+    <path d='"><img src=x onerror="${attack}">'/><g/onload="${attack}"></g></svg><img src=x onerror="${attack}">`;
+  const project = structuredClone(starter);
+  Object.assign(project.beats[0], { primitive: 'CustomSVG', props: { svgCode } });
+  await page.getByTestId('tab-ai-export').click();
+  await page.getByTestId('import-json').setInputFiles({
+    name: 'project.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(project)),
+  });
+  await expect(page.getByTestId('shape')).toBeVisible();
+  const drawing = page.locator('svg:has([data-testid=shape])');
+  expect(await drawing.locator('img, script, foreignObject, [onload], [onerror]').count()).toBe(0);
+  expect(await page.evaluate(() => '__hacked' in window)).toBe(false);
+});

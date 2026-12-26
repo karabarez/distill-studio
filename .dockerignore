@@ -1,0 +1,26 @@
+# Secrets and private files must never end up in an image
+.env
+.env.*
+!.env.example
+marketing
+
+# Installed or built for this computer, and rebuilt inside the image
+node_modules
+.next
+.venv
+**/__pycache__
+**/tsconfig.tsbuildinfo
+
+# Your videos and voice samples: docker-compose mounts this folder instead
+out
+
+# Not needed to run
+.git
+coverage
+e2e
+playwright-report
+test-results
+README.md
+DEPLOYMENT.md
+**/*.log
+**/.DS_Store
