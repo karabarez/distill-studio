@@ -11,8 +11,12 @@ DistillStudio is a small project with one maintainer: [@rehansheikh](https://git
 ## Rules for `main`
 
 - Every change goes through a pull request, including the maintainer's own.
-- The `verify` and `e2e` checks must pass.
+- The `verify`, `e2e`, and `title` checks must pass.
 - Contributions need the maintainer's approval.
+
+## Releases
+
+Versions follow [Semantic Versioning](https://semver.org). A release pull request collects the changes since the last version, and the maintainer publishes them by merging it. Before 1.0, a breaking change raises the middle number, such as 0.1 to 0.2.
 
 ## Becoming a maintainer
 
