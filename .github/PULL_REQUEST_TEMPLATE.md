@@ -10,7 +10,7 @@
 
 ## Checklist
 
-- [ ] `npm run typecheck`, `npm test`, and `npm run test:e2e` pass
+- [ ] `npm run lint`, `npm run typecheck`, `npm test`, and `npm run test:e2e` pass
 - [ ] I added or updated tests, or explained above why none are needed
 - [ ] Visual changes work in both `16:9` and `9:16`
 - [ ] New facts in starter videos have a source

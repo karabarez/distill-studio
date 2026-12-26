@@ -70,7 +70,6 @@ const escapeAttribute = (value: string) =>
     .replace(/>/g, '&gt;');
 
 /** Browsers ignore these inside a URL scheme, so "java\nscript:" would still run. */
-// eslint-disable-next-line no-control-regex
 const withoutBlanks = (value: string) => value.replace(/[\u0000-\u0020\u00a0]/g, '');
 
 /** Rejects script and every url() that is not a "#fragment" of the drawing itself. */

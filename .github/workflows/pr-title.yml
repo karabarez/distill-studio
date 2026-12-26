@@ -1,0 +1,25 @@
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # Squash merging turns the title into the commit message, and releases are built from those.
+      - name: Check the title
+        env:
+          # Passed as a variable, never pasted into the script: anyone can write a PR title.
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [[ "$TITLE" =~ ^(feat|fix|docs|chore)(\([a-z0-9-]+\))?!?:\ .+ ]]; then
+            echo "The title is fine."
+          else
+            echo "::error::Start the title with feat:, fix:, docs:, or chore:. For example: fix: keep captions inside the safe zone"
+            exit 1
+          fi

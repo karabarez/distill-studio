@@ -34,6 +34,7 @@ Open http://localhost:3000. You don't need any API key.
 4. Run the checks:
 
    ```bash
+   npm run lint
    npm run typecheck
    npm test
    npm run build       # stop `npm run dev` first; both use the .next folder
@@ -57,7 +58,7 @@ Commits inside your branch can be messy, because pull requests are squashed into
 
 ## What happens next
 
-The [maintainer](./GOVERNANCE.md) reviews every pull request and aims to reply within 3 days. On your first pull request, the automated checks wait for a maintainer to start them. `verify` and `e2e` must pass before a merge.
+The [maintainer](./GOVERNANCE.md) reviews every pull request and aims to reply within 3 days. On your first pull request, the automated checks wait for a maintainer to start them. `verify`, `e2e`, and `title` must pass before a merge.
 
 ## Common contributions
 
