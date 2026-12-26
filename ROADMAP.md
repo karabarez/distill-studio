@@ -11,7 +11,20 @@
 - [x] **Thumbnail A/B Lab + YouTube Mobile Feed Simulator + Shorts Safe-Zone Overlay.**
 - [x] **Local Playwright/FFmpeg H.264 Worker + Pluggable TTS:** Edge-TTS, BYO ElevenLabs, and local offline Kokoro-82M worker + procedural Web Audio foley SFX.
 - [x] **Voice Cloning from 15–30s MP4/Audio Sample:** In-browser audio extraction, then free offline cloning with a local Chatterbox TTS (MIT) worker or BYO-key ElevenLabs Instant Voice Clone (hosted + local).
+- [x] **Autosave, Strict Imports & Resilient Voices:** Projects survive a refresh, `project.json` files are checked and repaired on import, and a failed voice never stops the rest of a batch.
 - [x] **Automated Vitest Engine Test Suite:** Unit tests covering timeline/spring math, word sync, retention analysis & auto-fix, evidence parsers, procedural WAV synthesis, category blueprints, motion style resolution, and studio store mutations.
+
+---
+
+## The Big Bet — Videos That Show Their Receipts
+Every number, quote, and label in a DistillStudio video is data, not pixels, so it can be traced, checked, and changed. We promise "traceable", never "guaranteed true": a source can still be wrong or out of context.
+
+- [ ] **Receipts, first version:** Paste your source text and see each claim in the script marked as sourced, disputed, or unsourced. A claim only counts as sourced when plain code, not AI, finds its exact quote in the source.
+- [ ] **Sources on screen and in the description:** Show the source while its claim is spoken, and export a source list for the YouTube description.
+- [ ] **Shareable receipts page:** One page per video that lists every claim, its quote, and its source, so any viewer can check it.
+- [ ] **Living videos:** Edit a fact once, and only the beats that use it get a new voice, visuals, and render.
+- [ ] **Playable videos:** Open a link and take control of a simulation, starting with tapping the brakes in the ring-road traffic jam.
+- [ ] **Real retention data:** Import a video's audience retention from YouTube Studio and see which beat lost viewers. Today's pacing score is a rule of thumb.
 
 ---
 
@@ -26,6 +39,7 @@
 - [ ] **CLI + MCP Server Bridge (`npx distill-studio`):** Let AI coding agents (Claude Code, Cursor, Antigravity) generate complete category-tuned storyboards and open them directly in the local visual studio for human polish.
 
 ### v0.2 Polish (from functional & export QA)
+- [ ] **MP4 Export Progress & Cancel:** Stream render progress to the Export Center and let a running export be cancelled.
 - [ ] **Edge-TTS Live Latency:** Latency tuning, faster failover, and retry logging.
 - [ ] **Callout Stamp Clearance:** Keep callout stamps vertically clear of wide 16:9 primitive cards.
 - [ ] **Ellipsis Truncation:** Proper CSS ellipsis on sidebar beat pills and Shorts beat chips.

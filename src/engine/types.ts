@@ -137,6 +137,8 @@ export interface DistillProject {
   stylePack: StylePackId;
   fps: number;
   aspect: '16:9' | '9:16';
+  /** The language the video was written in, if it was generated */
+  language?: LanguageId;
   motionStyle?: MotionStyle;
   brand: BrandKit;
   beats: ProjectBeat[];

@@ -121,7 +121,7 @@ test('switches every beat of a voiced video to a new voice', async ({ page }) =>
   requests.length = 0;
   await page.getByTestId('apply-voice').click();
   await expect(page.getByTestId('status-message')).toContainText(
-    `Updated narration for ${beats.length} of ${beats.length} beats`
+    `Updated ${beats.length}/${beats.length} voices`
   );
   await expect(mismatch).toHaveCount(0);
   expect(requests.map((r) => [r.text, r.voice])).toEqual(
@@ -140,7 +140,7 @@ test('shows progress, and replaces mixed voices from the Beats tab', async ({ pa
   await expect(page.getByTestId('voice-all')).toHaveText(`Generate All Voices (${beats.length - 1})`);
 
   await page.getByTestId('tab-ai-export').click();
-  await page.getByTestId('edge-voice').selectOption('en-US-AvaNeural');
+  await page.getByTestId('edge-voice').selectOption('en-US-AndrewNeural');
   await page.getByTestId('tab-beats').click();
   await expect(page.getByTestId('voice-all')).toHaveText('Re-Gen All Voices');
 
@@ -155,7 +155,7 @@ test('shows progress, and replaces mixed voices from the Beats tab', async ({ pa
   await expect(page.getByTestId('voice-all')).toHaveText(`Updating voice 1/${beats.length}...`);
   release();
   await expect(page.getByTestId('voice-all')).toHaveText('Re-Gen All Voices');
-  expect(requests.map((r) => r.voice)).toEqual(beats.map(() => 'en-US-AvaNeural'));
+  expect(requests.map((r) => r.voice)).toEqual(beats.map(() => 'en-US-AndrewNeural'));
 });
 
 test('previews a voice without changing the video', async ({ page }) => {
@@ -171,4 +171,31 @@ test('previews a voice without changing the video', async ({ page }) => {
 
   await page.getByTestId('tab-beats').click();
   await expect(page.getByTestId('voice-beat')).toHaveText('Generate Voice');
+});
+
+test('voices the other beats when one fails, then retries only that one', async ({ page, problems }) => {
+  problems.allow(/status of 502/);
+  const requests = await mockTtsApi(page);
+  let failing = true;
+  await page.route('**/api/tts', async (route) => {
+    if (!failing || route.request().postDataJSON().text !== beats[1].script) return route.fallback();
+    await route.fulfill({ status: 502, json: { error: 'The voice is overloaded.' } });
+  });
+
+  const retry = page.getByTestId('retry-failed');
+  await page.getByTestId('voice-all').click();
+  await expect(page.getByTestId('status-message')).toHaveText(
+    `Generated ${beats.length - 1}/${beats.length} voices · 1 failed`
+  );
+  await expect(retry).toHaveText('Retry Failed (1)');
+  await expect(page.getByTestId('voice-failure')).toHaveText('The voice is overloaded.');
+  expect(requests.map((r) => r.text)).toEqual(beats.filter((_, i) => i !== 1).map((b) => b.script));
+
+  failing = false;
+  requests.length = 0;
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect(page.getByTestId('voice-failure')).toHaveCount(0);
+  await expect(page.getByTestId('voice-all')).toHaveText('Re-Gen All Voices');
+  expect(requests.map((r) => r.text)).toEqual([beats[1].script]);
 });

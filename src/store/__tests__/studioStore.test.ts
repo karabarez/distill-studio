@@ -128,6 +128,7 @@ describe('project edits', () => {
   });
 
   it('auto-fixes pacing in the open project', () => {
+    for (const { id } of get().project.beats) get().updateBeat(id, { camera: [], actions: [] });
     expect(analyzeRetention(get().project).issues).not.toEqual([]);
     get().runAutoFixRetention();
     expect(analyzeRetention(get().project).issues).toEqual([]);

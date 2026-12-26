@@ -24,6 +24,7 @@ DistillStudio draws its scenes in code instead of stitching stock clips together
 - **Publishing tools:** thumbnail lab with a YouTube feed preview, Shorts slicer with a safe-zone overlay, chapters, and SRT captions.
 
 ### Good to know
+- **Your project is saved in this browser** as you edit, so a refresh doesn't lose it. Generated audio is too big to store and has to be generated again. For a full backup, download the project JSON in the Export Center.
 - **MP4 export runs on your computer**, not on a hosted copy. In-browser export is on the [roadmap](./ROADMAP.md).
 - **Free Edge-TTS voices come from Microsoft's online service**, through an unofficial client. They can be slow, limited, or change without notice. Use Kokoro-82M if you need to be independent of that.
 - **Check the facts.** AI-written scripts can be wrong, so read yours before you publish.
