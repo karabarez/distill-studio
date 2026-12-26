@@ -279,7 +279,14 @@ export const StudioApp: React.FC = () => {
   ): Promise<DistillProject> => {
     if (mode === 'chat') {
       const { brand } = useStudioStore.getState().project;
-      return parseAndNormalizeStoryboard(reply, { category, stylePack, brand, source: topic });
+      return parseAndNormalizeStoryboard(reply, {
+        category,
+        stylePack,
+        brand,
+        length,
+        keepExtraBeats: true,
+        source: topic,
+      });
     }
     const providerSettings =
       mode === 'free'

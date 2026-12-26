@@ -22,6 +22,7 @@ export function makeWav(seconds = 2, hz = 220): Buffer {
 /** The project the API would return for the mock storyboard, with the server's default brand. */
 export function makeMockProject(): DistillProject {
   return parseAndNormalizeStoryboard(JSON.stringify(mockStoryboard), {
+    length: 'explainer',
     category: 'history',
     stylePack: 'documentary-slate',
     brand: CATEGORY_BLUEPRINTS.history.createStarterProject().brand,

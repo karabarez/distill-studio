@@ -76,6 +76,26 @@ test('falls back to ChatGPT / Claude when the free quota runs out', async ({
   expect(requests).toHaveLength(1);
 });
 
+test('gives a pasted reply the shape of the chosen length', async ({ page }) => {
+  await mockStoryboardApi(page);
+  const reply = JSON.stringify({ ...mockStoryboard, beats: mockStoryboard.beats.slice(0, 2) });
+  await openStudio(page);
+  for (const [length, size] of [
+    ['explainer', '1920×1080'],
+    ['short', '1080×1920'],
+  ]) {
+    await page.getByTestId('open-generate').click();
+    await page.getByTestId(`length-${length}`).click();
+    await page.getByTestId('generate-mode-chat').click();
+    await page.locator('#generate-reply').fill(reply);
+    await page.getByTestId('with-voices').uncheck();
+    await page.getByTestId('generate-submit').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('beat-pill')).toHaveCount(2);
+    await expect(page.getByText(size)).toBeVisible();
+  }
+});
+
 test('switches the language of the prompt, examples, and voice', async ({ page }) => {
   const requests = await mockStoryboardApi(page);
   await openStudio(page);
