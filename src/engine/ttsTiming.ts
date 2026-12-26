@@ -1,4 +1,4 @@
-import { estimateWordTimestamps } from './motion';
+import { estimateWordTimestamps, normWord } from './motion';
 import { WordTimestamp } from './types';
 
 /** Edge-TTS reports offsets and durations in 100-nanosecond ticks. */
@@ -91,6 +91,72 @@ export function normalizeWordBoundaries(boundaries: WordBoundary[]): WordTimesta
   return words;
 }
 
+/** How far ahead to look for a spoken word, in letters, when the voice skipped part of the script. */
+const MAX_SKIP = 24;
+
+/** Letters and digits only, folded one character at a time so positions stay comparable. */
+const lettersOf = (text: string) => Array.from(text.normalize('NFC'), normWord).join('');
+
+/**
+ * Shows each spoken word the way the script writes it. The service reports bare words
+ * ("crash" for "crash,"), which would strip all punctuation from the captions.
+ * Words that aren't in the script stay as the service sent them.
+ */
+export function restoreScriptText(script: string, spoken: WordTimestamp[]): WordTimestamp[] {
+  const raw = script.normalize('NFC');
+  let letters = '';
+  /** Where each entry of `letters` starts and ends in `raw`. */
+  const spots: { from: number; to: number }[] = [];
+  let at = 0;
+  for (const char of raw) {
+    const folded = normWord(char);
+    letters += folded;
+    for (let i = 0; i < folded.length; i++) spots.push({ from: at, to: at + char.length });
+    at += char.length;
+  }
+
+  const startsWord = (i: number) => i === 0 || spots[i].from > spots[i - 1].to;
+  const find = (word: string, cursor: number) => {
+    if (letters.startsWith(word, cursor)) return cursor;
+    for (let i = cursor + 1; i <= cursor + MAX_SKIP && i < letters.length; i++) {
+      if (startsWord(i) && letters.startsWith(word, i)) return i;
+    }
+    return -1;
+  };
+
+  const words: WordTimestamp[] = [];
+  let cursor = 0;
+  let previousMatched = false;
+  for (const entry of spoken) {
+    const word = lettersOf(entry.word);
+    const previous = words[words.length - 1];
+    // A lone symbol, such as the "%" of "40 %", belongs to the word before it.
+    if (!word && previous) {
+      previous.endMs = Math.max(previous.endMs, entry.endMs);
+      if (!previousMatched) previous.word += ` ${entry.word}`;
+      continue;
+    }
+
+    const first = word ? find(word, cursor) : -1;
+    previousMatched = first >= 0;
+    if (first < 0) {
+      words.push({ ...entry });
+      continue;
+    }
+    cursor = first + word.length;
+
+    // Punctuation between two words belongs to the first one, unless it touches only the second.
+    const before = raw.slice(first > 0 ? spots[first - 1].to : 0, spots[first].from);
+    const opening = first === 0 || /\s/.test(before) ? (/\S*$/.exec(before)?.[0] ?? '') : '';
+    const end = spots[cursor - 1].to;
+    const isLast = cursor === letters.length;
+    const after = raw.slice(end, isLast ? raw.length : spots[cursor].from);
+    const closing = !isLast && /\s/.test(after) ? after.replace(/\s+\S*$/, '') : after.trimEnd();
+    words.push({ ...entry, word: opening + raw.slice(spots[first].from, end) + closing });
+  }
+  return words;
+}
+
 /** Playback length of a headerless constant-bitrate MP3 stream. */
 export function cbrDurationMs(byteLength: number, bitrateKbps: number): number {
   return Math.round((byteLength * 8) / bitrateKbps);
@@ -115,7 +181,7 @@ export function resolveSpeechTiming(
   boundaries: WordBoundary[],
   audioMs: number
 ): SpeechTiming {
-  const words = normalizeWordBoundaries(boundaries);
+  const words = restoreScriptText(text, normalizeWordBoundaries(boundaries));
   if (words.length === 0) {
     return { durationMs: audioMs, words: estimateWordsForAudio(text, audioMs) };
   }

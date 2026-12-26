@@ -2,9 +2,17 @@
 
 **Turn a topic into a narrated, animated explainer video. Open source, no API key needed.**
 
-<a href="docs/media/demo.mp4"><img src="docs/media/demo.webp" width="800" alt="Typing a topic into DistillStudio, pasting an AI reply, and watching the finished narrated video about phantom traffic jams"></a>
+### Made with DistillStudio
 
-*Click for the version with sound. The storyboard is a real AI reply pasted into the studio, the voice is a free built-in one, and the result is a real MP4 export. The studio part is sped up, and this silent preview is shortened.*
+<a href="docs/media/made-with-distillstudio.mp4"><img src="docs/media/made-with-distillstudio.webp" width="800" alt="An explainer video: 22 cars circle a ring road, a traffic jam forms with no obstacle, and the 2008 study behind it appears on screen"></a>
+
+*Click for the full 25-second video with sound. This is a DistillStudio MP4 export, only compressed to load faster. Claude wrote the storyboard, and the voice is a free built-in one.*
+
+### How to make a Short
+
+<a href="docs/media/how-to-make-a-short.mp4"><img src="docs/media/how-to-make-a-short.webp" width="800" alt="Making a Short in DistillStudio: type a topic, copy the prompt, paste the AI reply, build it with voices, preview it, and export the MP4"></a>
+
+*Click for the 24-second version; the finished Short at the end has sound. Some steps are sped up, and the AI chat and the wait for the export are cut.*
 
 DistillStudio draws its scenes in code instead of stitching stock clips together: animated maps, charts, article highlights, and simulations, timed to each spoken word. You edit everything in a visual studio in your browser, then export `16:9` videos or `9:16` Shorts. The corner logo is yours to change, and nothing else is stamped on your video.
 

@@ -333,8 +333,10 @@ export interface StoryboardOptions {
   category: CategoryId;
   stylePack: StylePackId;
   brand: BrandKit;
-  /** Defaults to the shortest length that fits every beat in the reply. */
-  length?: StoryboardLength;
+  /** Sets the shape ("short" is vertical) and how many beats to keep. */
+  length: StoryboardLength;
+  /** For replies the user pasted: `length` still sets the shape, but beats over its limit stay. */
+  keepExtraBeats?: boolean;
   /** The user's topic or script: titles untitled videos and vouches for image URLs. */
   source?: string;
 }
@@ -345,21 +347,15 @@ export interface StoryboardOptions {
  */
 export function parseAndNormalizeStoryboard(
   rawText: string,
-  { category, stylePack, brand, length: requestedLength, source = '' }: StoryboardOptions
+  { category, stylePack, brand, length, keepExtraBeats = false, source = '' }: StoryboardOptions
 ): DistillProject {
   const raw = extractJson(rawText);
   const usable = records(raw.beats).filter((b) => text(b.script));
   if (usable.length === 0) {
     throw new Error('The storyboard has no beats with a "script". Ask the AI for the full JSON.');
   }
-  const length =
-    requestedLength ??
-    (Object.keys(STORYBOARD_LENGTHS) as StoryboardLength[]).find(
-      (id) => STORYBOARD_LENGTHS[id].beats >= usable.length
-    ) ??
-    'deep-dive';
   // When there are too many beats, drop the middle ones so the ending survives.
-  const limit = STORYBOARD_LENGTHS[length].beats;
+  const limit = STORYBOARD_LENGTHS[keepExtraBeats ? 'deep-dive' : length].beats;
   const kept =
     usable.length > limit ? [...usable.slice(0, limit - 1), usable[usable.length - 1]] : usable;
 

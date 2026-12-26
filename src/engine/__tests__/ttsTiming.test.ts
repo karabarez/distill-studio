@@ -6,6 +6,7 @@ import {
   normalizeWordBoundaries,
   parseWordBoundaries,
   resolveSpeechTiming,
+  restoreScriptText,
   unescapeXml,
 } from '../ttsTiming';
 
@@ -73,16 +74,67 @@ describe('normalizeWordBoundaries', () => {
   });
 });
 
+describe('restoreScriptText', () => {
+  /** One spoken word every 100 ms. */
+  const spoken = (...words: string[]) =>
+    words.map((word, i) => ({ word, startMs: i * 100, endMs: i * 100 + 90 }));
+  const shown = (script: string, ...words: string[]) =>
+    restoreScriptText(script, spoken(...words)).map((w) => w.word);
+
+  // The spoken words are what the live service returned for these scripts.
+  it.each([
+    [
+      'English',
+      `No crash, no obstacles... "Now" watch $9.6 billion, 3.5% of U.S. trade \u2014 it's gone! 10,000 km/h?`,
+      'No crash no obstacles Now watch $9.6 billion 3.5% of U.S. trade it\'s gone 10,000 km/h',
+      ['No', 'crash,', 'no', 'obstacles...', '"Now"', 'watch', '$9.6', 'billion,', '3.5%', 'of', 'U.S.', 'trade \u2014', "it's", 'gone!', '10,000', 'km/h?'],
+    ],
+    [
+      'Spanish',
+      '¿Por qué? ¡Nadie lo sabe! El 40 % cayó.',
+      'Por qué Nadie lo sabe El 40 % cayó',
+      ['¿Por', 'qué?', '¡Nadie', 'lo', 'sabe!', 'El', '40 %', 'cayó.'],
+    ],
+    [
+      'Hindi',
+      'यह सच है। क्या आप जानते हैं? 22 गाड़ियाँ।',
+      'यह सच है क्या आप जानते हैं 22 गाड़ियाँ',
+      ['यह', 'सच', 'है।', 'क्या', 'आप', 'जानते', 'हैं?', '22', 'गाड़ियाँ।'],
+    ],
+  ])('puts the punctuation back in %s', (_, script, words, expected) => {
+    expect(shown(script, ...words.split(' '))).toEqual(expected);
+  });
+
+  it('keeps the timing, and cues still match', () => {
+    const words = restoreScriptText('No crash, "now" go.', spoken('No', 'crash', 'now', 'go'));
+    expect(words[1]).toEqual({ word: 'crash,', startMs: 100, endMs: 190 });
+    expect(findWordOffsetMs(words, 'now')).toBe(200);
+    expect(restoreScriptText('Up 40 %.', spoken('Up', '40', '%'))).toEqual([
+      { word: 'Up', startMs: 0, endMs: 90 },
+      { word: '40 %.', startMs: 100, endMs: 290 },
+    ]);
+  });
+
+  it('handles words the voice split, skipped, or read differently', () => {
+    expect(shown('Buy and/or sell.', 'Buy', 'and', 'or', 'sell')).toEqual(['Buy', 'and/', 'or', 'sell.']);
+    expect(shown('One, two, three.', 'One', 'three')).toEqual(['One,', 'three.']);
+    expect(shown('Dr. Lee left, then I did.', 'Doctor', 'Lee', 'left', 'then', 'I', 'did')).toEqual(
+      ['Doctor', 'Lee', 'left,', 'then', 'I', 'did.']
+    );
+    expect(shown('Hi.', '%', 'other', '%')).toEqual(['%', 'other %']);
+  });
+});
+
 describe('speech duration', () => {
   it('derives playback length from constant-bitrate audio size', () => {
     expect(cbrDurationMs(18000, 48)).toBe(3000);
   });
 
   it('uses real boundaries plus a short tail when available', () => {
-    const timing = resolveSpeechTiming('Hello', [boundary('Hello', 100, 500)], 1500);
+    const timing = resolveSpeechTiming('Hello!', [boundary('Hello', 100, 500)], 1500);
     expect(timing).toEqual({
       durationMs: 840,
-      words: [{ word: 'Hello', startMs: 100, endMs: 600 }],
+      words: [{ word: 'Hello!', startMs: 100, endMs: 600 }],
     });
   });
 

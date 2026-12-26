@@ -10,6 +10,7 @@ import {
   buildDirectorPrompt,
   parseAndNormalizeStoryboard,
   parseLength,
+  StoryboardLength,
   StoryboardOptions,
 } from '../storyboard';
 import { ProjectBeat } from '../types';
@@ -57,8 +58,8 @@ describe('reading AI replies', () => {
     ['reasoning tags', `<think>maybe {"title":"B"}</think>${json}`],
     ['trailing commas', json.replace(/}$/, ',}')],
   ])('reads %s', (_, reply) => {
-    const { category, stylePack, brand } = OPTIONS;
-    const project = parseAndNormalizeStoryboard(reply, { category, stylePack, brand });
+    const { category, stylePack, brand, length } = OPTIONS;
+    const project = parseAndNormalizeStoryboard(reply, { category, stylePack, brand, length });
     expect(project).toMatchObject({ title: 'A', category, stylePack, brand: BRAND });
     expect(project.beats[0].script).toBe(SCRIPT);
   });
@@ -135,12 +136,15 @@ describe('normalizing storyboards', () => {
     expect(project.aspect).toBe(length === 'short' ? '9:16' : '16:9');
   });
 
-  it('infers the length from the reply when none is given', () => {
-    const aspectFor = (count: number) =>
-      normalize({ beats: Array(count).fill(beat()) }, { length: undefined });
-    expect(aspectFor(3)).toMatchObject({ aspect: '9:16', beats: { length: 3 } });
-    expect(aspectFor(6)).toMatchObject({ aspect: '16:9', beats: { length: 6 } });
-    expect(aspectFor(14).beats).toHaveLength(10);
+  it('takes the shape of a pasted reply from the chosen length and keeps its extra beats', () => {
+    const paste = (count: number, length: StoryboardLength) =>
+      normalize({ beats: Array(count).fill(beat()) }, { length, keepExtraBeats: true });
+    expect(paste(3, 'explainer')).toMatchObject({ aspect: '16:9', beats: { length: 3 } });
+    expect(paste(8, 'explainer')).toMatchObject({ aspect: '16:9', beats: { length: 8 } });
+    const short = paste(6, 'short');
+    expect(short).toMatchObject({ aspect: '9:16', beats: { length: 6 } });
+    expect(short.shorts[0].beatIds).toHaveLength(6);
+    expect(paste(14, 'deep-dive').beats).toHaveLength(10);
   });
 
   it('rejects a storyboard with no narration', () => {
